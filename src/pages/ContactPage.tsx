@@ -7,6 +7,7 @@ import {
   Rocket, Star,
 } from 'lucide-react'
 import Button from '../components/common/Button'
+import { getCrmErrorMessage, submitContact } from '../api/crm'
 import { Helmet } from 'react-helmet-async'
 
 const offices = [
@@ -150,27 +151,18 @@ export default function ContactPage() {
     setSending(true)
 
     try {
-      const API_URL = import.meta.env.VITE_API_URL || ''
-      const response = await fetch(`${API_URL}/api/contact`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+      await submitContact({
+        name: `${form.firstName.trim()} ${form.lastName.trim()}`.trim(),
+        email: form.email.trim(),
+        message: form.message.trim(),
+        phone: form.phone,
+        company: form.company,
+        subject: form.service,
       })
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        if (data.errors) {
-          setErrors(data.errors)
-        } else {
-          setErrors({ submit: data.error || 'Failed to send message. Please try again.' })
-        }
-        return
-      }
-
       setSubmitted(true)
-    } catch {
-      setErrors({ submit: 'Network error. Please check your connection and try again.' })
+    } catch (error) {
+      setErrors({ submit: getCrmErrorMessage(error) })
     } finally {
       setSending(false)
     }

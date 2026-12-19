@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Send, CheckCircle, Upload, FileText, ArrowRight } from 'lucide-react'
+import { getCrmErrorMessage, isValidResume, MAX_RESUME_BYTES, submitCareer } from '../api/crm'
 
 interface ResumeModalProps {
   onClose: () => void
@@ -67,11 +68,11 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
     const selected = e.target.files?.[0]
     setFileError('')
     if (!selected) return
-    if (selected.type !== 'application/pdf') {
-      setFileError('Only PDF files are allowed')
+    if (!isValidResume(selected)) {
+      setFileError('Only PDF, DOC, and DOCX files are allowed')
       return
     }
-    if (selected.size > 5 * 1024 * 1024) {
+    if (selected.size > MAX_RESUME_BYTES) {
       setFileError('File size must be under 5MB')
       return
     }
@@ -81,39 +82,33 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!file) {
-      setFileError('Please upload your resume (PDF)')
+      setFileError('Please upload your resume (PDF, DOC, or DOCX)')
       return
     }
     setFileError('')
     setErrors({})
     setSending(true)
 
-    try {
-      const formData = new FormData()
-      Object.entries(form).forEach(([key, val]) => formData.append(key, val))
-      formData.append('resume', file)
+    const experienceYears = parseInt(form.experience, 10)
 
-      const API_URL = import.meta.env.VITE_API_URL || ''
-      const response = await fetch(`${API_URL}/api/careers/send-resume`, {
-        method: 'POST',
-        body: formData,
+    try {
+      await submitCareer({
+        full_name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone,
+        position: form.preferredRole,
+        experience_years: Number.isNaN(experienceYears) ? undefined : experienceYears,
+        cover_letter: form.message,
+        message: [
+          form.currentRole && `Current role: ${form.currentRole}`,
+          form.skills && `Skills: ${form.skills}`,
+        ].filter(Boolean).join('\n'),
+        resume: file,
       })
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        if (data.errors) {
-          setErrors(data.errors)
-          if (data.errors.resume) setFileError(data.errors.resume)
-        } else {
-          setErrors({ submit: data.error || 'Failed to submit. Please try again.' })
-        }
-        return
-      }
-
       setSubmitted(true)
-    } catch {
-      setErrors({ submit: 'Network error. Please check your connection and try again.' })
+    } catch (error) {
+      setErrors({ submit: getCrmErrorMessage(error) })
     } finally {
       setSending(false)
     }
@@ -300,7 +295,7 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Resume (PDF) *</label>
+                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Resume (PDF/DOC/DOCX) *</label>
                         <div
                           onClick={() => fileInputRef.current?.click()}
                           className={`w-full px-4 py-6 rounded-xl border-2 border-dashed cursor-pointer transition-all text-center ${
@@ -308,7 +303,7 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
                           }`}
                         >
                           <input
-                            ref={fileInputRef} type="file" accept=".pdf,application/pdf" onChange={handleFileChange}
+                            ref={fileInputRef} type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={handleFileChange}
                             className="hidden"
                           />
                           {file ? (
@@ -323,7 +318,7 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
                             <div className="flex flex-col items-center gap-2">
                               <Upload className="w-8 h-8 text-gray-300" />
                               <p className="text-sm text-gray-500 font-montserrat">Click to upload your resume</p>
-                              <p className="text-xs text-gray-400">PDF only, max 5MB</p>
+                              <p className="text-xs text-gray-400">PDF, DOC, or DOCX, max 5MB</p>
                             </div>
                           )}
                         </div>

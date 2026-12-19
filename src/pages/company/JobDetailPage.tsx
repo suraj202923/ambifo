@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { Helmet } from 'react-helmet-async'
 import { positions } from '../../data/careersData'
+import { getCrmErrorMessage, isValidResume, MAX_RESUME_BYTES, submitCareer } from '../../api/crm'
 
 export default function JobDetailPage() {
   const { slug } = useParams<{ slug: string }>()
@@ -199,11 +200,11 @@ function ApplicationSidebar({ position }: { position: string }) {
     const selected = e.target.files?.[0]
     setFileError('')
     if (!selected) return
-    if (selected.type !== 'application/pdf') {
-      setFileError('Only PDF files are allowed')
+    if (!isValidResume(selected)) {
+      setFileError('Only PDF, DOC, and DOCX files are allowed')
       return
     }
-    if (selected.size > 5 * 1024 * 1024) {
+    if (selected.size > MAX_RESUME_BYTES) {
       setFileError('File size must be under 5MB')
       return
     }
@@ -219,48 +220,18 @@ function ApplicationSidebar({ position }: { position: string }) {
     setSending(true)
 
     try {
-      const API_URL = import.meta.env.VITE_API_URL || ''
-
-      if (file) {
-        const formData = new FormData()
-        Object.entries(form).forEach(([key, val]) => formData.append(key, val))
-        formData.append('resume', file)
-        formData.append('position', position)
-
-        const response = await fetch(`${API_URL}/api/careers/send-resume`, {
-          method: 'POST',
-          body: formData,
-        })
-        const data = await response.json()
-        if (!response.ok) {
-          if (data.errors) {
-            setErrors(data.errors)
-            if (data.errors.resume) setFileError(data.errors.resume)
-          } else {
-            setErrors({ submit: data.error || 'Failed to submit. Please try again.' })
-          }
-          return
-        }
-      } else {
-        const response = await fetch(`${API_URL}/api/careers/apply`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...form, position }),
-        })
-        const data = await response.json()
-        if (!response.ok) {
-          if (data.errors) {
-            setErrors(data.errors)
-          } else {
-            setErrors({ submit: data.error || 'Failed to submit. Please try again.' })
-          }
-          return
-        }
-      }
+      await submitCareer({
+        full_name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone,
+        position,
+        cover_letter: form.message,
+        resume: file ?? undefined,
+      })
 
       setSubmitted(true)
-    } catch {
-      setErrors({ submit: 'Network error. Please check your connection and try again.' })
+    } catch (error) {
+      setErrors({ submit: getCrmErrorMessage(error) })
     } finally {
       setSending(false)
     }
@@ -323,14 +294,14 @@ function ApplicationSidebar({ position }: { position: string }) {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Resume (PDF)</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Resume (PDF/DOC/DOCX)</label>
               <div
                 onClick={() => fileInputRef.current?.click()}
                 className={`w-full px-4 py-4 rounded-xl border-2 border-dashed cursor-pointer transition-all text-center ${
                   fileError ? 'border-red-400 bg-red-50/50' : file ? 'border-green-400 bg-green-50/30' : 'border-gray-200 hover:border-green-400 hover:bg-green-50/20'
                 }`}
               >
-                <input ref={fileInputRef} type="file" accept=".pdf,application/pdf" onChange={handleFileChange} className="hidden" />
+                <input ref={fileInputRef} type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={handleFileChange} className="hidden" />
                 {file ? (
                   <div className="flex items-center justify-center gap-2">
                     <FileText className="w-5 h-5 text-green-500" />
@@ -339,7 +310,7 @@ function ApplicationSidebar({ position }: { position: string }) {
                 ) : (
                   <div className="flex flex-col items-center gap-1">
                     <Upload className="w-6 h-6 text-gray-300" />
-                    <p className="text-xs text-gray-400 font-montserrat">Click to upload PDF</p>
+                    <p className="text-xs text-gray-400 font-montserrat">Click to upload PDF, DOC, or DOCX</p>
                   </div>
                 )}
               </div>

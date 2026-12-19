@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Mail, Phone, MapPin, ArrowRight, Send, CheckCircle } from 'lucide-react'
 import { footerServices, footerPlatforms, footerSolutions, footerQuickLinks } from '../../data/footerLinks'
+import { getCrmErrorMessage, submitNewsletter } from '../../api/crm'
 
 const socialLinks = [
   { icon: 'linkedin', href: 'https://www.linkedin.com/company/ambifo-technology/posts/?feedView=all', label: 'LinkedIn' },
@@ -57,24 +58,12 @@ export default function Footer() {
     setSubscribeError('')
 
     try {
-      const API_URL = import.meta.env.VITE_API_URL || ''
-      const response = await fetch(`${API_URL}/api/subscribe`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim() }),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        setSubscribeError(data.error || 'Failed to subscribe. Please try again.')
-        return
-      }
+      await submitNewsletter({ email: email.trim() })
 
       setSubscribed(true)
       setEmail('')
-    } catch {
-      setSubscribeError('Network error. Please check your connection and try again.')
+    } catch (error) {
+      setSubscribeError(getCrmErrorMessage(error))
     } finally {
       setSubscribing(false)
     }
