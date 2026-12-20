@@ -186,13 +186,22 @@ function ApplicationSidebar({ position }: { position: string }) {
   const [fileError, setFileError] = useState('')
   const [sending, setSending] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [captcha, setCaptcha] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const validate = () => {
     const errs: Record<string, string> = {}
-    if (!form.name.trim()) errs.name = 'Name is required'
-    if (!form.email.trim()) errs.email = 'Email is required'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = 'Please enter a valid email'
+    const name = form.name.trim()
+    const email = form.email.trim()
+    const phone = form.phone.trim()
+    const message = form.message.trim()
+    if (!name) errs.name = 'Name is required'
+    else if (name.length < 2) errs.name = 'Name must be at least 2 characters'
+    if (!email) errs.email = 'Email is required'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = 'Please enter a valid email'
+    if (phone && phone.length < 2) errs.phone = 'Phone must be at least 2 characters'
+    if (message && message.length < 2) errs.message = 'Cover letter must be at least 2 characters'
+    if (!captcha) errs.captcha = 'Please confirm you are not a robot'
     return errs
   }
 
@@ -289,9 +298,10 @@ function ApplicationSidebar({ position }: { position: string }) {
               <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Phone</label>
               <input
                 type="tel" name="phone" value={form.phone} onChange={handleChange}
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-green-500 focus:bg-green-50/30 outline-none transition-all text-sm"
+                className={`w-full px-4 py-3 rounded-xl border text-sm outline-none transition-all ${errors.phone ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-green-500 focus:bg-green-50/30'}`}
                 placeholder="+1 (555) 000-0000"
               />
+              {errors.phone && <p className="text-red-500 text-xs mt-1 font-medium">{errors.phone}</p>}
             </div>
             <div>
               <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Resume (PDF/DOC/DOCX)</label>
@@ -320,9 +330,25 @@ function ApplicationSidebar({ position }: { position: string }) {
               <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Cover Letter</label>
               <textarea
                 name="message" value={form.message} onChange={handleChange} rows={3}
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-green-500 focus:bg-green-50/30 outline-none transition-all text-sm resize-none"
+                className={`w-full px-4 py-3 rounded-xl border text-sm outline-none transition-all resize-none ${errors.message ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-green-500 focus:bg-green-50/30'}`}
                 placeholder="Why are you a great fit?"
               />
+              {errors.message && <p className="text-red-500 text-xs mt-1 font-medium">{errors.message}</p>}
+            </div>
+            <div>
+              <label className={`flex items-center gap-3 p-3 rounded-xl border text-sm cursor-pointer transition-colors ${errors.captcha ? 'border-red-400 bg-red-50/50' : 'border-gray-200 bg-gray-50/60 hover:bg-gray-50'}`}>
+                <input
+                  type="checkbox"
+                  checked={captcha}
+                  onChange={(e) => {
+                    setCaptcha(e.target.checked)
+                    if (e.target.checked && errors.captcha) setErrors((prev) => ({ ...prev, captcha: '' }))
+                  }}
+                  className="w-4 h-4 rounded border-gray-300 text-green-600 focus:ring-green-500"
+                />
+                <span className="text-gray-700 font-medium select-none">I'm not a robot</span>
+              </label>
+              {errors.captcha && <p className="text-red-500 text-xs mt-1 font-medium">{errors.captcha}</p>}
             </div>
 
             {errors.submit && <p className="text-red-500 text-xs text-center font-medium">{errors.submit}</p>}

@@ -21,6 +21,13 @@ export default function Button({ variant = 'primary', children, href, onClick, c
   const base = `inline-flex items-center gap-2 font-semibold px-6 py-3 rounded-lg transition-all duration-300 font-montserrat ${variants[variant]} ${className}`
 
   if (href) {
+    if (href.startsWith('#')) {
+      return (
+        <a href={href} className={base}>
+          {children}
+        </a>
+      )
+    }
     return (
       <Link to={href} className={base}>
         {children}

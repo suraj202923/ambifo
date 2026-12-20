@@ -74,7 +74,14 @@ export function isValidResume(file: File): boolean {
 
 function compact<T extends object>(payload: T): Partial<T> {
   return Object.fromEntries(
-    Object.entries(payload).filter(([, value]) => value !== undefined && value !== null && value !== ''),
+    Object.entries(payload).flatMap(([key, value]) => {
+      if (value === undefined || value === null) return []
+      if (typeof value === 'string') {
+        const trimmed = value.trim()
+        return trimmed ? [[key, trimmed]] : []
+      }
+      return value === '' ? [] : [[key, value]]
+    }),
   ) as Partial<T>
 }
 
@@ -145,7 +152,8 @@ export function submitCareer(payload: CareerLead): Promise<CrmResponse> {
   ]
 
   fields.forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== '') form.append(key, String(value))
+    if (value === undefined || value === null || value === '') return
+    form.append(key, value instanceof Blob ? value : String(value))
   })
 
   return post('/api/public/web-leads/career', form)

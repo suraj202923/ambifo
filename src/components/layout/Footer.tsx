@@ -49,19 +49,24 @@ export default function Footer() {
   const [subscribed, setSubscribed] = useState(false)
   const [subscribing, setSubscribing] = useState(false)
   const [subscribeError, setSubscribeError] = useState('')
+  const [captcha, setCaptcha] = useState(false)
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!email.trim()) return
+    const trimmed = email.trim()
+    if (!trimmed) { setSubscribeError('Email is required'); return }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) { setSubscribeError('Please enter a valid email'); return }
+    if (!captcha) { setSubscribeError('Please confirm you are not a robot'); return }
 
     setSubscribing(true)
     setSubscribeError('')
 
     try {
-      await submitNewsletter({ email: email.trim() })
+      await submitNewsletter({ email: trimmed })
 
       setSubscribed(true)
       setEmail('')
+      setCaptcha(false)
     } catch (error) {
       setSubscribeError(getCrmErrorMessage(error))
     } finally {
@@ -127,6 +132,18 @@ export default function Footer() {
                     className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-gray-500 text-sm outline-none focus:border-yellow-400/50 focus:bg-white/10 transition-all disabled:opacity-50"
                   />
                 </div>
+                <label className={`flex items-center gap-3 text-sm cursor-pointer ${subscribeError === 'Please confirm you are not a robot' ? 'text-red-300' : 'text-gray-300'}`}>
+                  <input
+                    type="checkbox"
+                    checked={captcha}
+                    onChange={(e) => {
+                      setCaptcha(e.target.checked)
+                      if (e.target.checked && subscribeError === 'Please confirm you are not a robot') setSubscribeError('')
+                    }}
+                    className="w-4 h-4 rounded border-white/20 bg-white/5 text-green-500 focus:ring-green-500"
+                  />
+                  <span className="select-none">I'm not a robot</span>
+                </label>
                 {subscribeError && (
                   <p className="text-red-400 text-xs font-medium">{subscribeError}</p>
                 )}

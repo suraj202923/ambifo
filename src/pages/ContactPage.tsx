@@ -132,21 +132,75 @@ export default function ContactPage() {
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', company: '', phone: '', service: '', message: '' })
   const [openFaq, setOpenFaq] = useState<number | null>(null)
   const [formStep, setFormStep] = useState(0)
+  const [captcha, setCaptcha] = useState(false)
+
+  const formFields = [
+    [
+      { name: 'firstName', label: 'First Name', type: 'text', placeholder: 'Vinit', required: true },
+      { name: 'lastName', label: 'Last Name', type: 'text', placeholder: 'W', required: true },
+    ],
+    [
+      { name: 'email', label: 'Email', type: 'email', placeholder: 'john@company.com', required: true },
+      { name: 'phone', label: 'Phone', type: 'tel', placeholder: '+1 (555) 000-0000', required: false },
+    ],
+    [
+      { name: 'company', label: 'Company', type: 'text', placeholder: 'Company name', required: false },
+      { name: 'service', label: 'Service Interest', type: 'select', placeholder: '', required: false, options: ['Cloud Migration', 'AI & Data Analytics', 'App Modernization', 'DevSecOps', 'Managed Services', 'Strategy & Advisory', 'Other'] },
+    ],
+    [
+      { name: 'message', label: 'How can we help?', type: 'textarea', placeholder: 'Tell us about your project, goals, or questions...', required: true },
+    ],
+  ]
+
+  const validateStep = (stepIndex: number) => {
+    const errs: Record<string, string> = {}
+    for (const field of formFields[stepIndex]) {
+      const value = ((form as Record<string, string>)[field.name] || '').trim()
+      if (field.required && !value) {
+        errs[field.name] = `${field.label} is required`
+        continue
+      }
+      if (!value) continue
+      if (field.name === 'email') {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) errs.email = 'Please enter a valid email'
+        continue
+      }
+      if (field.type !== 'select' && value.length < 2) {
+        errs[field.name] = `${field.label} must be at least 2 characters`
+      }
+    }
+    return errs
+  }
 
   const validate = () => {
-    const errs: Record<string, string> = {}
-    if (!form.firstName.trim()) errs.firstName = 'First name is required'
-    if (!form.lastName.trim()) errs.lastName = 'Last name is required'
-    if (!form.email.trim()) errs.email = 'Email is required'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = 'Please enter a valid email'
-    if (!form.message.trim()) errs.message = 'Message is required'
+    const errs = formFields.reduce<Record<string, string>>((acc, _, index) => ({ ...acc, ...validateStep(index) }), {})
+    if (!captcha) errs.captcha = 'Please confirm you are not a robot'
     return errs
+  }
+
+  const handleContinue = () => {
+    const errs = validateStep(formStep)
+    if (Object.keys(errs).length > 0) {
+      setErrors((prev) => ({ ...prev, ...errs }))
+      return
+    }
+    setErrors((prev) => {
+      const next = { ...prev }
+      formFields[formStep].forEach((field) => delete next[field.name])
+      return next
+    })
+    setFormStep(formStep + 1)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const errs = validate()
-    if (Object.keys(errs).length > 0) { setErrors(errs); return }
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs)
+      const firstInvalidStep = formFields.findIndex((stepFields) => stepFields.some((field) => errs[field.name]))
+      if (firstInvalidStep >= 0) setFormStep(firstInvalidStep)
+      return
+    }
     setErrors({})
     setSending(true)
 
@@ -172,24 +226,6 @@ export default function ContactPage() {
     setForm({ ...form, [e.target.name]: e.target.value })
     if (errors[e.target.name]) setErrors({ ...errors, [e.target.name]: '' })
   }
-
-  const formFields = [
-    [
-      { name: 'firstName', label: 'First Name', type: 'text', placeholder: 'Vinit', required: true },
-      { name: 'lastName', label: 'Last Name', type: 'text', placeholder: 'W', required: true },
-    ],
-    [
-      { name: 'email', label: 'Email', type: 'email', placeholder: 'john@company.com', required: true },
-      { name: 'phone', label: 'Phone', type: 'tel', placeholder: '+1 (555) 000-0000', required: false },
-    ],
-    [
-      { name: 'company', label: 'Company', type: 'text', placeholder: 'Company name', required: false },
-      { name: 'service', label: 'Service Interest', type: 'select', placeholder: '', required: false, options: ['Cloud Migration', 'AI & Data Analytics', 'App Modernization', 'DevSecOps', 'Managed Services', 'Strategy & Advisory', 'Other'] },
-    ],
-    [
-      { name: 'message', label: 'How can we help?', type: 'textarea', placeholder: 'Tell us about your project, goals, or questions...', required: true },
-    ],
-  ]
 
   return (
     <div className="font-lato">
@@ -297,7 +333,7 @@ export default function ContactPage() {
                     <h3 className="text-2xl font-bold text-navy-900 font-montserrat mb-3">Message Sent!</h3>
                     <p className="text-gray-500 mb-8 max-w-md mx-auto">Thank you for reaching out. Our team will review your message and get back to you within 24 hours.</p>
                     <button
-                      onClick={() => { setSubmitted(false); setForm({ firstName: '', lastName: '', email: '', company: '', phone: '', service: '', message: '' }); setFormStep(0) }}
+                      onClick={() => { setSubmitted(false); setForm({ firstName: '', lastName: '', email: '', company: '', phone: '', service: '', message: '' }); setFormStep(0); setCaptcha(false); setErrors({}) }}
                       className="inline-flex items-center gap-2 text-blue-600 font-semibold text-sm hover:text-blue-800 transition-colors font-montserrat"
                     >
                       Send another message <ArrowRight className="w-4 h-4" />
@@ -346,7 +382,7 @@ export default function ContactPage() {
                           {formFields[formStep].map((field) => (
                             <div key={field.name}>
                               <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">
-                                {field.label} {field.required && '*'}
+                                {field.label} {field.required ? <span className="text-red-500">*</span> : <span className="text-gray-400 normal-case tracking-normal">(Optional)</span>}
                               </label>
                               {field.type === 'textarea' ? (
                                 <textarea
@@ -406,7 +442,7 @@ export default function ContactPage() {
                         {formStep < formFields.length - 1 ? (
                           <button
                             type="button"
-                            onClick={() => setFormStep(formStep + 1)}
+                            onClick={handleContinue}
                             className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3 bg-navy-900 text-white font-semibold text-sm rounded-xl hover:bg-green-500 hover:text-navy-900 transition-all font-montserrat shadow-md hover:shadow-lg hover:-translate-y-0.5"
                           >
                             Continue <ArrowRight className="w-4 h-4" />
@@ -432,6 +468,21 @@ export default function ContactPage() {
                       {errors.submit && (
                         <p className="text-red-500 text-xs mt-2 text-center font-medium">{errors.submit}</p>
                       )}
+                      <div className="pt-2">
+                        <label className={`flex items-center gap-3 p-4 rounded-xl border text-sm cursor-pointer transition-colors ${errors.captcha ? 'border-red-400 bg-red-50/50' : 'border-gray-200 bg-gray-50/60 hover:bg-gray-50'}`}>
+                          <input
+                            type="checkbox"
+                            checked={captcha}
+                            onChange={(e) => {
+                              setCaptcha(e.target.checked)
+                              if (e.target.checked && errors.captcha) setErrors((prev) => ({ ...prev, captcha: '' }))
+                            }}
+                            className="w-4 h-4 rounded border-gray-300 text-green-600 focus:ring-green-500"
+                          />
+                          <span className="text-gray-700 font-medium select-none">I'm not a robot</span>
+                        </label>
+                        {errors.captcha && <p className="text-red-500 text-xs mt-1 font-medium">{errors.captcha}</p>}
+                      </div>
                       <p className="text-center text-xs text-gray-400">We'll never share your information. Read our <a href="/privacy-policy" className="text-blue-500 hover:underline">Privacy Policy</a>.</p>
                     </form>
                   </div>

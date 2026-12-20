@@ -37,17 +37,28 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
   const [fileError, setFileError] = useState('')
   const [sending, setSending] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [captcha, setCaptcha] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const validateStep = () => {
     const errs: Record<string, string> = {}
     if (step === 0) {
-      if (!form.name.trim()) errs.name = 'Name is required'
-      if (!form.email.trim()) errs.email = 'Email is required'
-      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = 'Please enter a valid email'
+      const name = form.name.trim()
+      const email = form.email.trim()
+      if (!name) errs.name = 'Name is required'
+      else if (name.length < 2) errs.name = 'Name must be at least 2 characters'
+      if (!email) errs.email = 'Email is required'
+      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = 'Please enter a valid email'
     }
     if (step === 1) {
       if (!form.experience.trim()) errs.experience = 'Experience is required'
+      if (form.currentRole.trim() && form.currentRole.trim().length < 2) errs.currentRole = 'Current role must be at least 2 characters'
+    }
+    if (step === 2) {
+      if (form.skills.trim() && form.skills.trim().length < 2) errs.skills = 'Skills must be at least 2 characters'
+    }
+    if (step === 3) {
+      if (form.message.trim() && form.message.trim().length < 2) errs.message = 'Message must be at least 2 characters'
     }
     return errs
   }
@@ -81,8 +92,11 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!file) {
-      setFileError('Please upload your resume (PDF, DOC, or DOCX)')
+    const errs = validateStep()
+    if (!file) setFileError('Please upload your resume (PDF, DOC, or DOCX)')
+    if (!captcha) errs.captcha = 'Please confirm you are not a robot'
+    if (Object.keys(errs).length > 0 || !file) {
+      setErrors(errs)
       return
     }
     setFileError('')
@@ -248,9 +262,10 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
                         <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Current Role / Designation</label>
                         <input
                           type="text" name="currentRole" value={form.currentRole} onChange={handleChange}
-                          className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-green-500 focus:bg-green-50/30 outline-none transition-all text-sm"
+                          className={`w-full px-4 py-3 rounded-xl border text-sm outline-none transition-all ${errors.currentRole ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-green-500 focus:bg-green-50/30'}`}
                           placeholder="e.g. Senior Cloud Engineer"
                         />
+                        {errors.currentRole && <p className="text-red-500 text-xs mt-1 font-medium">{errors.currentRole}</p>}
                       </div>
                     </>
                   )}
@@ -261,9 +276,10 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
                         <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Skills / Technologies</label>
                         <textarea
                           name="skills" value={form.skills} onChange={handleChange} rows={3}
-                          className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-green-500 focus:bg-green-50/30 outline-none transition-all text-sm resize-none"
+                          className={`w-full px-4 py-3 rounded-xl border text-sm outline-none transition-all resize-none ${errors.skills ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-green-500 focus:bg-green-50/30'}`}
                           placeholder="e.g. AWS, Terraform, Kubernetes, Python..."
                         />
+                        {errors.skills && <p className="text-red-500 text-xs mt-1 font-medium">{errors.skills}</p>}
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Preferred Role Type</label>
@@ -290,9 +306,10 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
                         <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Cover Letter / Why Ambifo?</label>
                         <textarea
                           name="message" value={form.message} onChange={handleChange} rows={3}
-                          className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-green-500 focus:bg-green-50/30 outline-none transition-all text-sm resize-none"
+                          className={`w-full px-4 py-3 rounded-xl border text-sm outline-none transition-all resize-none ${errors.message ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-green-500 focus:bg-green-50/30'}`}
                           placeholder="Tell us why you want to join Ambifo..."
                         />
+                        {errors.message && <p className="text-red-500 text-xs mt-1 font-medium">{errors.message}</p>}
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Resume (PDF/DOC/DOCX) *</label>
@@ -323,6 +340,21 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
                           )}
                         </div>
                         {fileError && <p className="text-red-500 text-xs mt-1 font-medium">{fileError}</p>}
+                      </div>
+                      <div>
+                        <label className={`flex items-center gap-3 p-4 rounded-xl border text-sm cursor-pointer transition-colors ${errors.captcha ? 'border-red-400 bg-red-50/50' : 'border-gray-200 bg-gray-50/60 hover:bg-gray-50'}`}>
+                          <input
+                            type="checkbox"
+                            checked={captcha}
+                            onChange={(e) => {
+                              setCaptcha(e.target.checked)
+                              if (e.target.checked && errors.captcha) setErrors((prev) => ({ ...prev, captcha: '' }))
+                            }}
+                            className="w-4 h-4 rounded border-gray-300 text-green-600 focus:ring-green-500"
+                          />
+                          <span className="text-gray-700 font-medium select-none">I'm not a robot</span>
+                        </label>
+                        {errors.captcha && <p className="text-red-500 text-xs mt-1 font-medium">{errors.captcha}</p>}
                       </div>
                     </>
                   )}
