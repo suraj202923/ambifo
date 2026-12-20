@@ -82,13 +82,13 @@ npm run preview
 Website forms post directly to the CRM public API (no SMTP backend in this repo).
 
 ```bash
-# .env / deployment env
-VITE_CRM_API_URL=https://your-crm-domain.example
+# .env / deployment env (optional override)
+VITE_CRM_API_URL=https://crm.ambifo.com
 ```
 
 - Dev: leave `VITE_CRM_API_URL` empty and run the CRM on `http://127.0.0.1:8000` (Vite proxies `/api`).
-- Production: set `VITE_CRM_API_URL` to the CRM base URL at build time.
-- CRM setup: add the deployed website origin to CRM `backend/.env` `CORS_ORIGINS` and restart CRM.
+- Production: defaults to `https://crm.ambifo.com` when `VITE_CRM_API_URL` is unset; set the env var to override.
+- CRM setup: add the deployed website origin(s) to CRM `backend/.env` `CORS_ORIGINS` (e.g. `https://ambifo.com,https://www.ambifo.com`) and restart CRM.
 - Endpoints used: `/api/public/web-leads/contact`, `/api/public/web-leads/newsletter`, `/api/public/web-leads/career`.
 
 ---

@@ -1,4 +1,5 @@
-const CRM_API_BASE = (import.meta.env.VITE_CRM_API_URL || '').replace(/\/$/, '')
+const DEFAULT_CRM_API_BASE = import.meta.env.PROD ? 'https://crm.ambifo.com' : ''
+const CRM_API_BASE = (import.meta.env.VITE_CRM_API_URL || DEFAULT_CRM_API_BASE).replace(/\/$/, '')
 
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024
 
