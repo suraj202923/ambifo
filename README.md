@@ -77,6 +77,20 @@ npm run build
 npm run preview
 ```
 
+### CRM Form Integration (Contact / Newsletter / Careers)
+
+Website forms post directly to the CRM public API (no SMTP backend in this repo).
+
+```bash
+# .env / deployment env
+VITE_CRM_API_URL=https://your-crm-domain.example
+```
+
+- Dev: leave `VITE_CRM_API_URL` empty and run the CRM on `http://127.0.0.1:8000` (Vite proxies `/api`).
+- Production: set `VITE_CRM_API_URL` to the CRM base URL at build time.
+- CRM setup: add the deployed website origin to CRM `backend/.env` `CORS_ORIGINS` and restart CRM.
+- Endpoints used: `/api/public/web-leads/contact`, `/api/public/web-leads/newsletter`, `/api/public/web-leads/career`.
+
 ---
 
 ## Project Structure
