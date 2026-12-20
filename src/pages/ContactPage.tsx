@@ -131,76 +131,55 @@ export default function ContactPage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', company: '', phone: '', service: '', message: '' })
   const [openFaq, setOpenFaq] = useState<number | null>(null)
-  const [formStep, setFormStep] = useState(0)
   const [captcha, setCaptcha] = useState(false)
 
-  const formFields = [
-    [
-      { name: 'firstName', label: 'First Name', type: 'text', placeholder: 'Vinit', required: true },
-      { name: 'lastName', label: 'Last Name', type: 'text', placeholder: 'W', required: true },
-    ],
-    [
-      { name: 'email', label: 'Email', type: 'email', placeholder: 'john@company.com', required: true },
-      { name: 'phone', label: 'Phone', type: 'tel', placeholder: '+1 (555) 000-0000', required: false },
-    ],
-    [
-      { name: 'company', label: 'Company', type: 'text', placeholder: 'Company name', required: false },
-      { name: 'service', label: 'Service Interest', type: 'select', placeholder: '', required: false, options: ['Cloud Migration', 'AI & Data Analytics', 'App Modernization', 'DevSecOps', 'Managed Services', 'Strategy & Advisory', 'Other'] },
-    ],
-    [
-      { name: 'message', label: 'How can we help?', type: 'textarea', placeholder: 'Tell us about your project, goals, or questions...', required: true },
-    ],
-  ]
-
-  const validateStep = (stepIndex: number) => {
-    const errs: Record<string, string> = {}
-    for (const field of formFields[stepIndex]) {
-      const value = ((form as Record<string, string>)[field.name] || '').trim()
-      if (field.required && !value) {
-        errs[field.name] = `${field.label} is required`
-        continue
-      }
-      if (!value) continue
-      if (field.name === 'email') {
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) errs.email = 'Please enter a valid email'
-        continue
-      }
-      if (field.type !== 'select' && value.length < 2) {
-        errs[field.name] = `${field.label} must be at least 2 characters`
-      }
-    }
-    return errs
-  }
-
   const validate = () => {
-    const errs = formFields.reduce<Record<string, string>>((acc, _, index) => ({ ...acc, ...validateStep(index) }), {})
+    const errs: Record<string, string> = {}
+    const firstName = form.firstName.trim()
+    const lastName = form.lastName.trim()
+    const email = form.email.trim()
+    const phone = form.phone.trim()
+    const company = form.company.trim()
+    const service = form.service.trim()
+    const message = form.message.trim()
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    const phoneOk = /^\+?[0-9\s\-().]{7,20}$/.test(phone) && (phone.match(/\d/g)?.length ?? 0) >= 7
+
+    if (!firstName) errs.firstName = 'First name is required'
+    else if (firstName.length < 2) errs.firstName = 'First name must be at least 2 characters'
+    else if (firstName.length > 50) errs.firstName = 'First name is too long'
+    else if (!/^[A-Za-z\s'.-]+$/.test(firstName)) errs.firstName = 'First name contains invalid characters'
+
+    if (!lastName) errs.lastName = 'Last name is required'
+    else if (lastName.length < 2) errs.lastName = 'Last name must be at least 2 characters'
+    else if (lastName.length > 50) errs.lastName = 'Last name is too long'
+    else if (!/^[A-Za-z\s'.-]+$/.test(lastName)) errs.lastName = 'Last name contains invalid characters'
+
+    if (!email) errs.email = 'Email is required'
+    else if (!emailOk) errs.email = 'Please enter a valid email address'
+    else if (email.length > 254) errs.email = 'Email is too long'
+
+    if (!phone) errs.phone = 'Phone number is required'
+    else if (!phoneOk) errs.phone = 'Please enter a valid phone number'
+
+    if (!company) errs.company = 'Company name is required'
+    else if (company.length < 2) errs.company = 'Company name must be at least 2 characters'
+    else if (company.length > 100) errs.company = 'Company name is too long'
+
+    if (!service) errs.service = 'Please select a service'
+
+    if (!message) errs.message = 'Message is required'
+    else if (message.length < 10) errs.message = 'Message must be at least 10 characters'
+    else if (message.length > 2000) errs.message = 'Message is too long (max 2000 characters)'
+
     if (!captcha) errs.captcha = 'Please confirm you are not a robot'
     return errs
-  }
-
-  const handleContinue = () => {
-    const errs = validateStep(formStep)
-    if (Object.keys(errs).length > 0) {
-      setErrors((prev) => ({ ...prev, ...errs }))
-      return
-    }
-    setErrors((prev) => {
-      const next = { ...prev }
-      formFields[formStep].forEach((field) => delete next[field.name])
-      return next
-    })
-    setFormStep(formStep + 1)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const errs = validate()
-    if (Object.keys(errs).length > 0) {
-      setErrors(errs)
-      const firstInvalidStep = formFields.findIndex((stepFields) => stepFields.some((field) => errs[field.name]))
-      if (firstInvalidStep >= 0) setFormStep(firstInvalidStep)
-      return
-    }
+    if (Object.keys(errs).length > 0) { setErrors(errs); return }
     setErrors({})
     setSending(true)
 
@@ -223,7 +202,10 @@ export default function ContactPage() {
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    setForm({ ...form, [e.target.name]: e.target.value })
+    const value = e.target.name === 'phone'
+      ? e.target.value.replace(/[^0-9\s+()-]/g, '').slice(0, 20)
+      : e.target.value
+    setForm({ ...form, [e.target.name]: value })
     if (errors[e.target.name]) setErrors({ ...errors, [e.target.name]: '' })
   }
 
@@ -333,7 +315,7 @@ export default function ContactPage() {
                     <h3 className="text-2xl font-bold text-navy-900 font-montserrat mb-3">Message Sent!</h3>
                     <p className="text-gray-500 mb-8 max-w-md mx-auto">Thank you for reaching out. Our team will review your message and get back to you within 24 hours.</p>
                     <button
-                      onClick={() => { setSubmitted(false); setForm({ firstName: '', lastName: '', email: '', company: '', phone: '', service: '', message: '' }); setFormStep(0); setCaptcha(false); setErrors({}) }}
+                      onClick={() => { setSubmitted(false); setForm({ firstName: '', lastName: '', email: '', company: '', phone: '', service: '', message: '' }); setCaptcha(false); setErrors({}) }}
                       className="inline-flex items-center gap-2 text-blue-600 font-semibold text-sm hover:text-blue-800 transition-colors font-montserrat"
                     >
                       Send another message <ArrowRight className="w-4 h-4" />
@@ -347,128 +329,74 @@ export default function ContactPage() {
                       </div>
                       <h2 className="text-2xl font-bold text-navy-900 font-montserrat">Send a Message</h2>
                     </div>
-                    <p className="text-gray-500 text-sm mb-6 ml-[52px]">Fill out the form and we'll get back to you promptly.</p>
-
-                    {/* Step indicator */}
-                    <div className="flex items-center gap-2 mb-8 ml-[52px]">
-                      {formFields.map((_, i) => (
-                        <div key={i} className="flex items-center gap-2">
-                          <div
-                            className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold font-montserrat transition-all duration-300 ${
-                              i <= formStep
-                                ? 'bg-blue-600 text-white shadow-md shadow-blue-200'
-                                : 'bg-gray-100 text-gray-400'
-                            }`}
-                          >
-                            {i < formStep ? <CheckCircle className="w-4 h-4" /> : i + 1}
-                          </div>
-                          {i < formFields.length - 1 && (
-                            <div className={`w-8 h-0.5 rounded-full transition-all duration-300 ${i < formStep ? 'bg-blue-600' : 'bg-gray-200'}`} />
-                          )}
-                        </div>
-                      ))}
-                    </div>
+                    <p className="text-gray-500 text-sm mb-8 ml-[52px]">Fill out the form and we'll get back to you promptly.</p>
 
                     <form className="space-y-5" onSubmit={handleSubmit}>
-                      <AnimatePresence mode="wait">
-                        <motion.div
-                          key={formStep}
-                          initial={{ opacity: 0, x: 20 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0, x: -20 }}
-                          transition={{ duration: 0.3 }}
-                          className="space-y-5"
-                        >
-                          {formFields[formStep].map((field) => (
-                            <div key={field.name}>
-                              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">
-                                {field.label} {field.required ? <span className="text-red-500">*</span> : <span className="text-gray-400 normal-case tracking-normal">(Optional)</span>}
-                              </label>
-                              {field.type === 'textarea' ? (
-                                <textarea
-                                  name={field.name}
-                                  value={(form as Record<string, string>)[field.name] || ''}
-                                  onChange={handleChange}
-                                  rows={4}
-                                  className={`w-full px-4 py-3 rounded-xl border ${
-                                    errors[field.name]
-                                      ? 'border-red-400 bg-red-50/50'
-                                      : 'border-gray-200 focus:border-blue-500 focus:bg-blue-50/30'
-                                  } outline-none transition-all resize-none text-sm`}
-                                  placeholder={field.placeholder}
-                                />
-                              ) : field.type === 'select' ? (
-                                <select
-                                  name={field.name}
-                                  value={(form as Record<string, string>)[field.name] || ''}
-                                  onChange={handleChange}
-                                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-blue-500 focus:bg-blue-50/30 outline-none transition-all text-sm bg-white"
-                                >
-                                  <option value="">Select a service</option>
-                                  {field.options?.map((opt) => (
-                                    <option key={opt} value={opt}>{opt}</option>
-                                  ))}
-                                </select>
-                              ) : (
-                                <input
-                                  type={field.type}
-                                  name={field.name}
-                                  value={(form as Record<string, string>)[field.name] || ''}
-                                  onChange={handleChange}
-                                  className={`w-full px-4 py-3 rounded-xl border ${
-                                    errors[field.name]
-                                      ? 'border-red-400 bg-red-50/50'
-                                      : 'border-gray-200 focus:border-blue-500 focus:bg-blue-50/30'
-                                  } outline-none transition-all text-sm`}
-                                  placeholder={field.placeholder}
-                                />
-                              )}
-                              {errors[field.name] && <p className="text-red-500 text-xs mt-1 font-medium">{errors[field.name]}</p>}
-                            </div>
-                          ))}
-                        </motion.div>
-                      </AnimatePresence>
-
-                      <div className="flex items-center gap-3 pt-2">
-                        {formStep > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setFormStep(formStep - 1)}
-                            className="px-6 py-3 border border-gray-200 text-gray-600 font-semibold text-sm rounded-xl hover:bg-gray-50 transition-all font-montserrat"
-                          >
-                            Back
-                          </button>
-                        )}
-                        {formStep < formFields.length - 1 ? (
-                          <button
-                            type="button"
-                            onClick={handleContinue}
-                            className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3 bg-navy-900 text-white font-semibold text-sm rounded-xl hover:bg-green-500 hover:text-navy-900 transition-all font-montserrat shadow-md hover:shadow-lg hover:-translate-y-0.5"
-                          >
-                            Continue <ArrowRight className="w-4 h-4" />
-                          </button>
-                        ) : (
-                          <Button className="w-full justify-center group" type="submit" disabled={sending}>
-                            {sending ? (
-                              <>
-                                <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                                </svg>
-                                Sending...
-                              </>
-                            ) : (
-                              <>
-                                Send Message <Send className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-                              </>
-                            )}
-                          </Button>
-                        )}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">First Name <span className="text-red-500">*</span></label>
+                          <input type="text" name="firstName" value={form.firstName} onChange={handleChange} placeholder="Vinit" className={`w-full px-4 py-3 rounded-xl border ${errors.firstName ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-blue-500 focus:bg-blue-50/30'} outline-none transition-all text-sm`} />
+                          {errors.firstName && <p className="text-red-500 text-xs mt-1 font-medium">{errors.firstName}</p>}
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Last Name <span className="text-red-500">*</span></label>
+                          <input type="text" name="lastName" value={form.lastName} onChange={handleChange} placeholder="W" className={`w-full px-4 py-3 rounded-xl border ${errors.lastName ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-blue-500 focus:bg-blue-50/30'} outline-none transition-all text-sm`} />
+                          {errors.lastName && <p className="text-red-500 text-xs mt-1 font-medium">{errors.lastName}</p>}
+                        </div>
                       </div>
-                      {errors.submit && (
-                        <p className="text-red-500 text-xs mt-2 text-center font-medium">{errors.submit}</p>
-                      )}
-                      <div className="pt-2">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Email <span className="text-red-500">*</span></label>
+                          <input type="email" name="email" value={form.email} onChange={handleChange} placeholder="vinit@company.com" className={`w-full px-4 py-3 rounded-xl border ${errors.email ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-blue-500 focus:bg-blue-50/30'} outline-none transition-all text-sm`} />
+                          {errors.email && <p className="text-red-500 text-xs mt-1 font-medium">{errors.email}</p>}
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Phone <span className="text-red-500">*</span></label>
+                          <input type="tel" inputMode="tel" maxLength={20} name="phone" value={form.phone} onChange={handleChange} placeholder="+1 (555) 000-0000" className={`w-full px-4 py-3 rounded-xl border ${errors.phone ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-blue-500 focus:bg-blue-50/30'} outline-none transition-all text-sm`} />
+                          {errors.phone && <p className="text-red-500 text-xs mt-1 font-medium">{errors.phone}</p>}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Company <span className="text-red-500">*</span></label>
+                          <input type="text" name="company" value={form.company} onChange={handleChange} placeholder="Company name" className={`w-full px-4 py-3 rounded-xl border ${errors.company ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-blue-500 focus:bg-blue-50/30'} outline-none transition-all text-sm`} />
+                          {errors.company && <p className="text-red-500 text-xs mt-1 font-medium">{errors.company}</p>}
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Service Interest <span className="text-red-500">*</span></label>
+                          <select name="service" value={form.service} onChange={handleChange} className={`w-full px-4 py-3 rounded-xl border ${errors.service ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-blue-500 focus:bg-blue-50/30'} outline-none transition-all text-sm bg-white`}>
+                            <option value="">Select a service</option>
+                            {['Cloud Migration', 'AI & Data Analytics', 'App Modernization', 'DevSecOps', 'Managed Services', 'Strategy & Advisory', 'Other'].map((opt) => (
+                              <option key={opt} value={opt}>{opt}</option>
+                            ))}
+                          </select>
+                          {errors.service && <p className="text-red-500 text-xs mt-1 font-medium">{errors.service}</p>}
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">How can we help? <span className="text-red-500">*</span></label>
+                        <textarea name="message" value={form.message} onChange={handleChange} rows={4} placeholder="Tell us about your project, goals, or questions..." className={`w-full px-4 py-3 rounded-xl border ${errors.message ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-blue-500 focus:bg-blue-50/30'} outline-none transition-all resize-none text-sm`} />
+                        {errors.message && <p className="text-red-500 text-xs mt-1 font-medium">{errors.message}</p>}
+                      </div>
+
+                      <Button className="w-full justify-center group" type="submit" disabled={sending}>
+                        {sending ? (
+                          <>
+                            <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                            </svg>
+                            Sending...
+                          </>
+                        ) : (
+                          <>
+                            Send Message <Send className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                          </>
+                        )}
+                      </Button>
+
+                      {errors.submit && <p className="text-red-500 text-xs mt-2 text-center font-medium">{errors.submit}</p>}
+                      <div className="pt-1">
                         <label className={`flex items-center gap-3 p-4 rounded-xl border text-sm cursor-pointer transition-colors ${errors.captcha ? 'border-red-400 bg-red-50/50' : 'border-gray-200 bg-gray-50/60 hover:bg-gray-50'}`}>
                           <input
                             type="checkbox"

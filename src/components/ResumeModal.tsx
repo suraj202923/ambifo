@@ -10,7 +10,7 @@ interface ResumeModalProps {
 const steps = [
   [
     { name: 'name', label: 'Full Name', type: 'text', placeholder: 'Vinit W', required: true },
-    { name: 'email', label: 'Email', type: 'email', placeholder: 'john@company.com', required: true },
+    { name: 'email', label: 'Email', type: 'email', placeholder: 'vinit@company.com', required: true },
   ],
   [
     { name: 'phone', label: 'Phone', type: 'tel', placeholder: '+1 (555) 000-0000', required: false },
@@ -42,23 +42,31 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
 
   const validateStep = () => {
     const errs: Record<string, string> = {}
+    const phoneOk = /^\+?[0-9\s\-().]{7,20}$/.test(form.phone.trim()) && (form.phone.trim().match(/\d/g)?.length ?? 0) >= 7
     if (step === 0) {
       const name = form.name.trim()
       const email = form.email.trim()
       if (!name) errs.name = 'Name is required'
       else if (name.length < 2) errs.name = 'Name must be at least 2 characters'
+      else if (name.length > 80) errs.name = 'Name is too long'
+      else if (!/^[A-Za-z\s'.-]+$/.test(name)) errs.name = 'Name contains invalid characters'
       if (!email) errs.email = 'Email is required'
-      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = 'Please enter a valid email'
+      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = 'Please enter a valid email address'
+      else if (email.length > 254) errs.email = 'Email is too long'
     }
     if (step === 1) {
+      if (form.phone.trim() && !phoneOk) errs.phone = 'Please enter a valid phone number'
       if (!form.experience.trim()) errs.experience = 'Experience is required'
       if (form.currentRole.trim() && form.currentRole.trim().length < 2) errs.currentRole = 'Current role must be at least 2 characters'
+      else if (form.currentRole.trim().length > 100) errs.currentRole = 'Current role is too long'
     }
     if (step === 2) {
       if (form.skills.trim() && form.skills.trim().length < 2) errs.skills = 'Skills must be at least 2 characters'
+      else if (form.skills.trim().length > 500) errs.skills = 'Skills text is too long'
     }
     if (step === 3) {
-      if (form.message.trim() && form.message.trim().length < 2) errs.message = 'Message must be at least 2 characters'
+      if (form.message.trim() && form.message.trim().length < 10) errs.message = 'Message must be at least 10 characters'
+      else if (form.message.trim().length > 2000) errs.message = 'Message is too long (max 2000 characters)'
     }
     return errs
   }
@@ -129,7 +137,10 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    setForm({ ...form, [e.target.name]: e.target.value })
+    const value = e.target.name === 'phone'
+      ? e.target.value.replace(/[^0-9\s+()-]/g, '').slice(0, 20)
+      : e.target.value
+    setForm({ ...form, [e.target.name]: value })
     if (errors[e.target.name]) setErrors({ ...errors, [e.target.name]: '' })
   }
 
@@ -226,7 +237,7 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
                         <input
                           type="email" name="email" value={form.email} onChange={handleChange}
                           className={`w-full px-4 py-3 rounded-xl border text-sm outline-none transition-all ${errors.email ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-green-500 focus:bg-green-50/30'}`}
-                          placeholder="john@company.com"
+                          placeholder="vinit@company.com"
                         />
                         {errors.email && <p className="text-red-500 text-xs mt-1 font-medium">{errors.email}</p>}
                       </div>
@@ -238,10 +249,11 @@ export default function ResumeModal({ onClose }: ResumeModalProps) {
                       <div>
                         <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Phone</label>
                         <input
-                          type="tel" name="phone" value={form.phone} onChange={handleChange}
-                          className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-green-500 focus:bg-green-50/30 outline-none transition-all text-sm"
+                          type="tel" inputMode="tel" maxLength={20} name="phone" value={form.phone} onChange={handleChange}
+                          className={`w-full px-4 py-3 rounded-xl border text-sm outline-none transition-all ${errors.phone ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-green-500 focus:bg-green-50/30'}`}
                           placeholder="+1 (555) 000-0000"
                         />
+                        {errors.phone && <p className="text-red-500 text-xs mt-1 font-medium">{errors.phone}</p>}
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Years of Experience *</label>

@@ -195,12 +195,17 @@ function ApplicationSidebar({ position }: { position: string }) {
     const email = form.email.trim()
     const phone = form.phone.trim()
     const message = form.message.trim()
+    const phoneOk = /^\+?[0-9\s\-().]{7,20}$/.test(phone) && (phone.match(/\d/g)?.length ?? 0) >= 7
     if (!name) errs.name = 'Name is required'
     else if (name.length < 2) errs.name = 'Name must be at least 2 characters'
+    else if (name.length > 80) errs.name = 'Name is too long'
+    else if (!/^[A-Za-z\s'.-]+$/.test(name)) errs.name = 'Name contains invalid characters'
     if (!email) errs.email = 'Email is required'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = 'Please enter a valid email'
-    if (phone && phone.length < 2) errs.phone = 'Phone must be at least 2 characters'
-    if (message && message.length < 2) errs.message = 'Cover letter must be at least 2 characters'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = 'Please enter a valid email address'
+    else if (email.length > 254) errs.email = 'Email is too long'
+    if (phone && !phoneOk) errs.phone = 'Please enter a valid phone number'
+    if (message && message.length < 10) errs.message = 'Cover letter must be at least 10 characters'
+    else if (message.length > 2000) errs.message = 'Cover letter is too long (max 2000 characters)'
     if (!captcha) errs.captcha = 'Please confirm you are not a robot'
     return errs
   }
@@ -247,7 +252,10 @@ function ApplicationSidebar({ position }: { position: string }) {
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setForm({ ...form, [e.target.name]: e.target.value })
+    const value = e.target.name === 'phone'
+      ? e.target.value.replace(/[^0-9\s+()-]/g, '').slice(0, 20)
+      : e.target.value
+    setForm({ ...form, [e.target.name]: value })
     if (errors[e.target.name]) setErrors({ ...errors, [e.target.name]: '' })
   }
 
@@ -290,14 +298,14 @@ function ApplicationSidebar({ position }: { position: string }) {
               <input
                 type="email" name="email" value={form.email} onChange={handleChange}
                 className={`w-full px-4 py-3 rounded-xl border text-sm outline-none transition-all ${errors.email ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-green-500 focus:bg-green-50/30'}`}
-                placeholder="john@company.com"
+                placeholder="vinit@company.com"
               />
               {errors.email && <p className="text-red-500 text-xs mt-1 font-medium">{errors.email}</p>}
             </div>
             <div>
               <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 font-montserrat">Phone</label>
               <input
-                type="tel" name="phone" value={form.phone} onChange={handleChange}
+                type="tel" inputMode="tel" maxLength={20} name="phone" value={form.phone} onChange={handleChange}
                 className={`w-full px-4 py-3 rounded-xl border text-sm outline-none transition-all ${errors.phone ? 'border-red-400 bg-red-50/50' : 'border-gray-200 focus:border-green-500 focus:bg-green-50/30'}`}
                 placeholder="+1 (555) 000-0000"
               />
